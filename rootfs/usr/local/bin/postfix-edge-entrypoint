@@ -148,4 +148,46 @@ postfix check
 if [ "$#" -gt 0 ]; then
   exec "$@"
 fi
-exec postfix start-fg
+
+# Postfix's master process does not run as PID 1. As PID 1, its stop signals
+# every process in the container, and a single refusal makes the stop fatal
+# ("master_sigdeath: kill process group: Permission denied"): a process under
+# another security label refuses, such as one the engine is still setting up
+# for a health check. Started by this shell instead, "postfix start-fg" runs
+# master in its own process group, and this shell, as PID 1, turns a stop
+# signal into "postfix stop".
+child=""
+signals=0
+on_signal() {
+  signals=$((signals + 1))
+  if ! postfix stop && [ -n "$child" ]; then
+    # Postfix was not running yet: end its start-up instead.
+    kill -TERM "$child" 2>/dev/null || :
+  fi
+}
+trap on_signal TERM INT
+postfix start-fg &
+child=$!
+# A signal that arrived before child was known had nothing to stop.
+if [ "$signals" -gt 0 ]; then
+  on_signal
+fi
+rc=0
+wait "$child" || rc=$?
+# A trapped signal interrupts wait, which then answers 128 plus the signal's
+# number instead of the child's status: wait again after each signal. A wait
+# that answers 127 found the status already collected.
+seen=0
+while [ "$signals" -ne "$seen" ]; do
+  seen=$signals
+  status=0
+  wait "$child" || status=$?
+  if [ "$status" -ne 127 ]; then
+    rc=$status
+  fi
+done
+# After a requested stop, master ends by its own SIGTERM, reported as 143.
+if [ "$signals" -gt 0 ] && [ "$rc" -eq 143 ]; then
+  rc=0
+fi
+exit "$rc"

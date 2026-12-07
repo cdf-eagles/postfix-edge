@@ -23,7 +23,8 @@ FAILED=0
 CAPS="--cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add NET_BIND_SERVICE"
 
 cleanup() {
-  # The sink shares the MTA's network namespace, so Podman removes it first.
+  # The sink and the peer share the MTA's namespaces, so Podman removes them first.
+  "$ENGINE" rm -f "${ID}-peer" >/dev/null 2>&1 || :
   "$ENGINE" rm -f "${ID}-sink" >/dev/null 2>&1 || :
   "$ENGINE" rm -f "${ID}-mta" >/dev/null 2>&1 || :
   "$ENGINE" volume rm -f "${ID}-tls" "${ID}-spool" "${ID}-conf" >/dev/null 2>&1 || :
@@ -73,8 +74,33 @@ stop_pair() {
   else
     pass "${label}: MTA log holds no fatal or panic lines"
   fi
+  "$ENGINE" rm -f "${ID}-peer" >/dev/null 2>&1 || :
   "$ENGINE" rm -f "${ID}-sink" >/dev/null
   "$ENGINE" rm -f "${ID}-mta" >/dev/null
+}
+
+# Run by the peer's shell: exits 0 when Postfix's master process is visible in
+# its PID namespace. The peer looks, not the MTA: a confined process may be
+# refused another label's /proc entries.
+# shellcheck disable=SC2016 # expanded inside the container, not here
+MASTER_SEEN='for f in /proc/[0-9]*/comm; do read -r c <"$f" 2>/dev/null || continue; if [ "$c" = master ]; then exit 0; fi; done; exit 1'
+
+# Prints the --security-opt value that runs a container outside the engine's
+# security module (SELinux or AppArmor), or nothing when the engine reports
+# neither.
+unconfined_option() {
+  if [ "$ENGINE" = podman ]; then
+    if [ "$("$ENGINE" info -f '{{.Host.Security.SELinuxEnabled}}')" = true ]; then
+      echo label=disable
+    elif [ "$("$ENGINE" info -f '{{.Host.Security.AppArmorEnabled}}')" = true ]; then
+      echo apparmor=unconfined
+    fi
+  else
+    case "$("$ENGINE" info -f '{{json .SecurityOptions}}')" in
+      *name=selinux*) echo label=disable ;;
+      *name=apparmor*) echo apparmor=unconfined ;;
+    esac
+  fi
 }
 
 # Waits until Postfix's master and the sink are up; fails fast when the MTA exits.
@@ -220,6 +246,37 @@ else
   fail "encrypt checks"
 fi
 stop_pair encrypt
+
+# A stop signal sent to every process in the container is refused by one that
+# runs under another security label, which the engine's own exec helpers do
+# while they set up a health check. The peer below stands in for one, all the
+# time, so a stop that depends on reaching every process fails every time.
+echo "=== stop with a process under another security label in the MTA's PID namespace"
+opt="$(unconfined_option)"
+if [ -z "$opt" ]; then
+  echo "SKIP: foreign: ${ENGINE} reports neither SELinux nor AppArmor"
+else
+  start_pair
+  if ! wait_ready; then
+    fail "foreign: the MTA or the sink did not start"
+  else
+    "$ENGINE" run -d --name "${ID}-peer" --pid "container:${ID}-mta" --security-opt "$opt" \
+      --entrypoint sleep "$IMAGE" 300 >/dev/null
+    mta_label="$("$ENGINE" inspect -f '{{.AppArmorProfile}} {{.ProcessLabel}}' "${ID}-mta")"
+    peer_label="$("$ENGINE" inspect -f '{{.AppArmorProfile}} {{.ProcessLabel}}' "${ID}-peer")"
+    if [ "$mta_label" != "$peer_label" ]; then
+      pass "foreign: the peer runs under '${peer_label}' (--security-opt ${opt}), the MTA under '${mta_label}'"
+    else
+      fail "foreign: the peer runs under the MTA's own label '${mta_label}', so the stop below proves nothing"
+    fi
+    if "$ENGINE" exec "${ID}-peer" sh -c "$MASTER_SEEN"; then
+      pass "foreign: the peer shares the MTA's PID namespace and sees master"
+    else
+      fail "foreign: the peer does not see the MTA's master process"
+    fi
+  fi
+  stop_pair foreign
+fi
 
 if [ "$FAILED" -eq 0 ]; then
   echo "SMOKE TEST PASS"
