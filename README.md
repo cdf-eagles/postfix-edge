@@ -35,7 +35,7 @@ gh attestation verify oci://ghcr.io/cdf-eagles/postfix-edge:latest --repo cdf-ea
 
 ## Configuration
 
-The entrypoint builds `main.cf` from the environment at every start, then runs `postfix start-fg`. It refuses to start, with exit code 64 and a message, when a setting is missing or malformed.
+The entrypoint builds `main.cf` from the environment at every start, then runs `postfix start-fg` and stays the container's first process (PID 1), turning a stop signal into `postfix stop`. Postfix's master process therefore runs in its own process group: as PID 1 its stop would signal every process in the container and fail whenever one runs under another security label, as a process the engine is still setting up for a health check can under AppArmor or SELinux. It refuses to start, with exit code 64 and a message, when a setting is missing or malformed.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

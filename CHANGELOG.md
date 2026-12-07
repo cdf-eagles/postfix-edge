@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-07
+  - The entrypoint stays the container's first process and runs `postfix start-fg`, so Postfix's master process runs in its own process group, and a stop signal becomes `postfix stop`. As the first process, master's stop signalled every process in the container and failed (`fatal: master_sigdeath: kill process group: Permission denied`, exit code 1) when one ran under another security label, as a process the engine is still setting up for a health check can under Docker's AppArmor profile or SELinux. Postfix's log lines now show master's own process ID instead of 1. Found internally from backlog item 735.
+  - The smoke test stops the MTA with a process under another security label in its PID namespace, which failed every time before this change.
 - 2026-12-06
   - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
   - Continuous integration (CI) pins the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4, the newest releases the CI runners can install. Found internally from backlog item 637.
