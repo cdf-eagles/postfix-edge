@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-06
+  - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
+  - Continuous integration (CI) pins the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4, the newest releases the CI runners can install. Found internally from backlog item 637.
 - 2026-11-27
   - First version: an Alpine Linux image that runs Postfix as an inbound edge mail transfer agent (MTA). It accepts mail on port 25 for the domains in `POSTFIX_EDGE_DOMAINS`, from the networks in `POSTFIX_EDGE_MYNETWORKS` only, and delivers it over the Local Mail Transfer Protocol (LMTP) to the backend in `POSTFIX_EDGE_LMTP`. Found internally from backlog item 170.
   - It offers no authentication: authenticated submission on ports 465 and 587 stays with the mailbox server, which holds the accounts and checks their passwords. Postfix could reach those accounts only through Dovecot or Cyrus Simple Authentication and Security Layer (SASL), which most LMTP backends do not provide.
