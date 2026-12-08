@@ -68,7 +68,7 @@ Check which client address Postfix sees before you widen `POSTFIX_EDGE_MYNETWORK
 | --- | --- |
 | `/etc/postfix-edge/tls` | Certificate and key, read-only. |
 | `/etc/postfix-edge/main.cf.d` | Optional overrides, read-only. |
-| `/var/spool/postfix` | The mail queue. Mount a persistent volume so queued mail survives a restart; the entrypoint creates the queue directories on an empty volume. |
+| `/var/spool/postfix` | The mail queue. Mount a persistent volume so queued mail survives a restart; the entrypoint creates the queue directories on an empty volume and, on every start, gives the queue to the image's own `postfix` and `postdrop` IDs, which can change between builds. |
 
 ## Running
 
@@ -85,7 +85,7 @@ podman run -d --name postfix-edge --pod mail \
   ghcr.io/cdf-eagles/postfix-edge:latest
 ```
 
-Postfix's master process runs as root and starts its services as the `postfix` user, so the container runs as root. The capabilities above are the set the smoke test runs with: `CHOWN` and `FOWNER` let the entrypoint create the queue directories on an empty volume, `SETUID` and `SETGID` let Postfix drop to its own user, and `DAC_OVERRIDE` lets the master process reach the queue. `NET_BIND_SERVICE` binds port 25 where the runtime does not already allow unprivileged ports.
+Postfix's master process runs as root and starts its services as the `postfix` user, so the container runs as root. The capabilities above are the set the smoke test runs with: `CHOWN` and `FOWNER` let the entrypoint create the queue directories and set their owners and modes, `SETUID` and `SETGID` let Postfix drop to its own user, and `DAC_OVERRIDE` lets the master process reach the queue. `NET_BIND_SERVICE` binds port 25 where the runtime does not already allow unprivileged ports.
 
 [`examples/pod.yaml`](examples/pod.yaml) shows the same setup as a pod for `podman kube play` or Kubernetes, with the certificate in a Secret and an override in a ConfigMap.
 

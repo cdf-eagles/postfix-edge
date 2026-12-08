@@ -27,7 +27,7 @@ cleanup() {
   "$ENGINE" rm -f "${ID}-peer" >/dev/null 2>&1 || :
   "$ENGINE" rm -f "${ID}-sink" >/dev/null 2>&1 || :
   "$ENGINE" rm -f "${ID}-mta" >/dev/null 2>&1 || :
-  "$ENGINE" volume rm -f "${ID}-tls" "${ID}-spool" "${ID}-conf" >/dev/null 2>&1 || :
+  "$ENGINE" volume rm -f "${ID}-tls" "${ID}-spool" "${ID}-conf" "${ID}-queue" >/dev/null 2>&1 || :
   "$ENGINE" rmi -f "$TESTS" >/dev/null 2>&1 || :
   rm -rf "$TMP"
 }
@@ -224,6 +224,40 @@ else
   pass "backend check fails with the backend down"
 fi
 stop_pair accept
+
+# A queue kept from an earlier build belongs to that build's postfix and
+# postdrop IDs, which the package allocates when it installs.
+echo "=== queue volume owned by other IDs"
+"$ENGINE" volume create "${ID}-queue" >/dev/null
+# shellcheck disable=SC2016 # expanded inside the container, not here
+"$ENGINE" run --rm -v "${ID}-queue:/var/spool/postfix" --entrypoint sh "$IMAGE" -c '
+  set -e
+  postfix post-install create-missing readme_directory=no
+  mkdir /var/spool/postfix/deferred/A
+  chown postfix /var/spool/postfix/deferred/A
+  find /var/spool/postfix -user postfix -exec chown -h 4242 {} +
+  find /var/spool/postfix -group postdrop -exec chgrp -h 4243 {} +
+  test "$(stat -c %u /var/spool/postfix/defer)" = 4242
+'
+start_pair -v "${ID}-queue:/var/spool/postfix"
+if ! wait_ready; then
+  fail "queue: the MTA or the sink did not start on a queue owned by other IDs"
+elif client accept --tls yes; then
+  pass "queue: the MTA starts and delivers on a queue owned by other IDs"
+else
+  fail "queue: accept checks on a queue owned by other IDs"
+fi
+# shellcheck disable=SC2016 # expanded inside the container, not here
+if "$ENGINE" exec "${ID}-mta" sh -c '
+  test -z "$(find /var/spool/postfix -user 4242 -o -group 4243)" &&
+    test "$(stat -c %U:%G /var/spool/postfix/deferred/A)" = postfix:root &&
+    test "$(stat -c %G /var/spool/postfix/maildrop)" = postdrop
+'; then
+  pass "queue: every queue path belongs to the image's postfix and postdrop IDs"
+else
+  fail "queue: queue paths still belong to other IDs"
+fi
+stop_pair queue
 
 echo "=== client outside mynetworks"
 start_pair -e POSTFIX_EDGE_MYNETWORKS=192.0.2.0/24
