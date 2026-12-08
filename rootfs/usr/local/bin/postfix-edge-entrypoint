@@ -143,6 +143,30 @@ apply_params
 rm -f "$params_file"
 
 postfix post-install create-missing readme_directory=no
+
+# Gives the queue directories that postfix-files assigns to mail_owner, and
+# their contents where it marks them recursive, to this image's postfix and
+# postdrop IDs. Other files keep their owners and modes.
+queue_dir="$(postconf -h queue_directory)"
+mail_owner="$(postconf -h mail_owner)"
+setgid_group="$(postconf -h setgid_group)"
+postfix_files="$(postconf -h meta_directory)/postfix-files"
+[ -r "$postfix_files" ] || die "cannot read $postfix_files"
+awk -F: '$1 ~ /^\$queue_directory\// && $2 == "d" && $3 == "$mail_owner" {
+  print substr($1, 18), ($4 == "$setgid_group" ? "g" : "-"), ($6 ~ /r/ ? "r" : "-")
+}' "$postfix_files" |
+  while read -r d g r; do
+    p="${queue_dir}/${d}"
+    [ -d "$p" ] || continue
+    if [ "$r" = r ]; then
+      find "$p" -xdev ! -user "$mail_owner" -exec chown -h "$mail_owner" {} +
+    else
+      chown -h "$mail_owner" "$p"
+    fi
+    if [ "$g" = g ]; then
+      chgrp -h "$setgid_group" "$p"
+    fi
+  done
 postfix check
 
 if [ "$#" -gt 0 ]; then

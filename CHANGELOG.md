@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-08
+  - Every start gives the queue directories that Postfix's `postfix-files` assigns to `mail_owner`, with their contents where it marks them recursive, to the image's own `postfix` and `postdrop` IDs. Builds from 2026-12-06 moved those IDs (`postfix` from 100 to 101) when a busybox update added a `klogd` account first, so a queue kept from an earlier build stopped Postfix at every start (`postsuper: fatal: scan_dir_push: open directory defer: Permission denied`). Found internally from backlog item 737.
+  - The smoke test starts the MTA on a queue volume whose directories belong to other IDs, as one kept from an earlier build does, and checks that it starts, re-owns the queue, and delivers mail.
 - 2026-12-07
   - The entrypoint stays the container's first process and runs `postfix start-fg`, so Postfix's master process runs in its own process group, and a stop signal becomes `postfix stop`. As the first process, master's stop signalled every process in the container and failed (`fatal: master_sigdeath: kill process group: Permission denied`, exit code 1) when one ran under another security label, as a process the engine is still setting up for a health check can under Docker's AppArmor profile or SELinux. Postfix's log lines now show master's own process ID instead of 1. Found internally from backlog item 735.
   - The smoke test stops the MTA with a process under another security label in its PID namespace, which failed every time before this change.
