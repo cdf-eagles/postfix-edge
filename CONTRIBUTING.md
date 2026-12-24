@@ -9,7 +9,7 @@ outside the clone, then run:
 
 ```sh
 python3 -m py_compile tests/*.py
-shellcheck -s sh scripts/*.sh rootfs/usr/local/bin/postfix-edge-entrypoint
+shellcheck -s sh scripts/*.sh rootfs/usr/local/bin/*
 yamllint --strict .
 pre-commit run --all-files
 ```
