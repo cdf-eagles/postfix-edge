@@ -2,6 +2,7 @@
 
 - 2026-12-23
   - The README is shortened to what a user needs to pull, run, and set up the image. `docs/configuration.md` now holds the configuration reference and `CONTRIBUTING.md` the checks, pins, and workflow jobs. Found internally from backlog item 847.
+  - Continuous integration (CI) runs shellcheck on every script the image installs. It named only `postfix-edge-entrypoint`, so `postfix-edge-healthcheck` was not checked. Found internally from backlog item 848.
 - 2026-12-08
   - Every start gives the queue directories that Postfix's `postfix-files` assigns to `mail_owner`, with their contents where it marks them recursive, to the image's own `postfix` and `postdrop` IDs. Builds from 2026-12-06 moved those IDs (`postfix` from 100 to 101) when a busybox update added a `klogd` account first, so a queue kept from an earlier build stopped Postfix at every start (`postsuper: fatal: scan_dir_push: open directory defer: Permission denied`). Found internally from backlog item 737.
   - The smoke test starts the MTA on a queue volume whose directories belong to other IDs, as one kept from an earlier build does, and checks that it starts, re-owns the queue, and delivers mail.

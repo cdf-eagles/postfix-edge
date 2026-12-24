@@ -51,7 +51,7 @@ jobs:
       - name: Run shellcheck
         run: |
           shellcheck --version
-          shellcheck -s sh scripts/*.sh rootfs/usr/local/bin/postfix-edge-entrypoint
+          shellcheck -s sh scripts/*.sh rootfs/usr/local/bin/*
 
       - name: Run yamllint
         run: |
