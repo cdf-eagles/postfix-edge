@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-25
+  - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. Dependabot's version updates wait the same seven days, and `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.
+  - The weekly Tool drift call moves to v1.1.3, which runs on GitHub's Ubuntu 26.04 image; v1.1.1 still ran on Ubuntu 24.04. Found internally from backlog item 861.
 - 2026-12-23
   - The README is shortened to what a user needs to pull, run, and set up the image. `docs/configuration.md` now holds the configuration reference and `CONTRIBUTING.md` the checks, pins, and workflow jobs. Found internally from backlog item 847.
   - Continuous integration (CI) runs shellcheck on every script the image installs. It named only `postfix-edge-entrypoint`, so `postfix-edge-healthcheck` was not checked. Found internally from backlog item 848.
