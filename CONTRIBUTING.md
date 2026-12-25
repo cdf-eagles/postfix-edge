@@ -4,8 +4,8 @@ Pull requests are squash merged into `main`, which publishes the image.
 
 ## Checks
 
-Install the tools in `ci/requirements.txt` with `pip`, in a virtual environment
-outside the clone, then run:
+Set `PIP_UPLOADED_PRIOR_TO=P7D`, install the tools in `ci/requirements.txt` with
+`pip`, in a virtual environment outside the clone, then run:
 
 ```sh
 python3 -m py_compile tests/*.py
@@ -57,6 +57,17 @@ name the commit.
 | Hooks, among them hadolint and actionlint | `.pre-commit-config.yaml` | Dependabot |
 | Actions, by commit | `.github/workflows/ci.yaml` | Dependabot |
 | Python, and gitleaks and the Snyk command-line tool with checksums | `.github/workflows/ci.yaml` | Hand |
+
+### Package cooldown
+
+CI installs no Python package released less than seven days ago
+(`PIP_UPLOADED_PRIOR_TO` in `ci.yaml`), and Dependabot's version updates wait the
+same seven days.
+
+Its security updates do not wait, so CI fails on one for a Python package until
+the release is seven days old. To merge it sooner, push a commit to its branch
+that sets `PIP_UPLOADED_PRIOR_TO` to `P0D` in `ci.yaml`, and restore `P7D` once
+the release is seven days old.
 
 ### Secrets
 
