@@ -54,7 +54,7 @@ name the commit.
 | Alpine base image, by digest | `Dockerfile` | Dependabot |
 | Smoke test's Python image | `tests/Dockerfile` | Dependabot |
 | Python tools | `ci/requirements.txt` | Dependabot |
-| Hooks, among them hadolint and actionlint | `.pre-commit-config.yaml` | Dependabot |
+| Hooks, among them hadolint and arbitre | `.pre-commit-config.yaml` | Dependabot |
 | Actions, by commit | `.github/workflows/ci.yaml` | Dependabot |
 | Python, and gitleaks and the Snyk command-line tool with checksums | `.github/workflows/ci.yaml` | Hand |
 
